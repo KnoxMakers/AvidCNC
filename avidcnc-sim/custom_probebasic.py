@@ -8,7 +8,9 @@ from qtpyvcp.widgets.input_widgets.file_system import FileSystemTable
 from qtpyvcp.widgets.button_widgets.mdi_button import MDIButton
 from qtpyvcp.widgets.button_widgets.subcall_button import SubCallButton
 from qtpyvcp.widgets.button_widgets.dialog_button import DialogButton
+from qtpyvcp.widgets.hal_widgets.hal_button import HalButton
 from qtpyvcp.widgets.input_widgets.setting_slider import VCPSettingsLineEdit, VCPSettingsPushButton, VCPSettingsSlider
+from qtpyvcp.widgets.button_widgets.led_button import LEDButton
 from qtpyvcp.widgets.hal_widgets.hal_led import HalLedIndicator
 from qtpyvcp.widgets.dialogs.resume_dialog import ResumeDialog
 from qtpyvcp.widgets.dialogs.align_tool_dialog import AlignToolDialog
@@ -34,6 +36,8 @@ class CustomProbeBasic(ProbeBasic):
 
     INI_FILE = os.environ.get("INI_FILE_NAME")
     CONFIG_DIR = os.environ.get('CONFIG_DIR')
+    # Access LinuxCNC status
+    STATUS = getPlugin('status')
 
     def __init__(self, *args, **kwargs):
         super(CustomProbeBasic, self).__init__(*args, **kwargs)
@@ -57,10 +61,10 @@ class CustomProbeBasic(ProbeBasic):
         self.tabWidget.setCurrentIndex(0)
 
         # rename the Flood button
-        self.flood_button.setText("Vaccum")
+        #self.flood_button.setText("Vaccum")
 
         # rename the Mist button
-        self.mist_button.setText("Air Blast")
+        #self.mist_button.setText("Air Blast")
 
         # rename REF AlL to HOME ALL buttons, for each axis config
 
@@ -169,6 +173,18 @@ class CustomProbeBasic(ProbeBasic):
         self.tool_rack_button2 = SubCallButton(None, filename="store_tool_in_rack.ngc")
         self.tool_rack_button2.setText("Store Tool in Rack")
 
+        self.tool_table.setProperty("currentToolColor", QtGui.QColor(255, 255, 255))
+        #self.tool_table.setProperty("currentToolBackground", QtGui.QColor(42, 56, 255))
+        self.tool_table.setProperty("currentToolBackground", QtGui.QColor(85, 85, 238))
+        self.offset_table.setProperty("currentRowColor", QtGui.QColor(0, 0, 0))
+
+        self.offset_table.setStyleSheet(
+            "QTableView::item:selected"
+            "{"
+            "background-color : #5555EE;"
+            "selection-color : #FFFFFF;"
+            "}"
+        )
 
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
         sizePolicy.setHorizontalStretch(1)
@@ -334,6 +350,9 @@ class CustomProbeBasic(ProbeBasic):
 
         self.probe_led.setColor(QtGui.QColor(205, 3, 3)) #was 44, 41, 255
 
+        #self.led_button = self.findChild(LEDButton, 'coolant_button')  # Replace 'led_button' with your widget name
+        #self.led_button.setProperty("pinBaseName", _translate("Form", "dust-on-led"))
+
         self.status_spacer_item4 = QtWidgets.QSpacerItem(15, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         self.status_led_layout.addItem(self.status_spacer_item4)
 
@@ -386,10 +405,24 @@ class CustomProbeBasic(ProbeBasic):
         self.vtk_model_button.setMaximumSize(QtCore.QSize(16777215, 30))
         self.vtk_model_button.setFocusPolicy(QtCore.Qt.NoFocus)
         self.vtk_model_button.setObjectName("vtk_model_button")
-        # self.verticalLayout_40.addWidget(self.vtk_model_button)
+        #self.verticalLayout_40.addWidget(self.vtk_model_button)
         self.verticalLayout_40.insertWidget(self.verticalLayout_40.indexOf(self.widget_101), self.vtk_model_button)
         self.vtk_model_button.setText(_translate("Form", "MCH MODEL"))
         self.vtk_model_button.setProperty("settingName", _translate("Form", "backplot.show-machine-model"))
+
+        self.auto_zoom_button = HalButton(self.vtk_control_buttons)
+        sizePolicy.setHeightForWidth(self.auto_zoom_button.sizePolicy().hasHeightForWidth())
+        self.auto_zoom_button.setSizePolicy(sizePolicy)
+        #self.auto_zoom_button.setMinimumSize(QtCore.QSize(78, 36))
+        self.auto_zoom_button.setMinimumSize(QtCore.QSize(75, 33))
+        self.auto_zoom_button.setMaximumSize(QtCore.QSize(75, 33))
+        self.auto_zoom_button.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.auto_zoom_button.setStyleSheet("")
+        self.auto_zoom_button.setCheckable(True)
+        self.auto_zoom_button.setText(_translate("Form", "FOLLOW"))
+        self.auto_zoom_button.setProperty("pinBaseName", "enable-auto-zoom")
+        self.auto_zoom_button.setStyleSheet("HalButton {\ncolor: white;\nborder-color: rgb(74, 77, 81);\nborder-style: solid;\nborder-radius: 5px;\nborder-width: 1px;\nbackground: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 rgba(213, 218, 216, 255),stop:0.169312 rgba(82, 82, 83, 255), stop:0.328042 rgba(72, 70, 73, 255), stop:0.492063 rgba(78, 77, 79, 255), stop:0.703704 rgba(72, 70, 73, 255), stop:0.86 rgba(82, 82, 83, 255), stop:1 rgba(213, 218, 216, 255));\n}\n\nHalButton {\n    font-family: \"Bebas Kai\";\n    font-size: 14pt;\n}\n\nHalButton:disabled {\n    border-color: gray;\n}\n\nHalButton:hover {\n    background:  qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,\nstop: 0 \#A19E9E, stop: 1.0 \#5C5959);\n}\n\nHalButton:pressed {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}\n\nHalButton:checked[option=\"true\"] {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}\n\nHalButton:checked {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}")
+        self.verticalLayout_8.addWidget(self.auto_zoom_button)
 
     def remove_browse_option(self):
         for index in range(self.recentfilecombobox.count()):
@@ -482,12 +515,22 @@ class CustomProbeBasic(ProbeBasic):
         self.mdi_entry_box_6.show()
 
     def tool_touch_off(self):
+        self.AlignToolDialog.lblToolRemark.setText('The current tool\'s diameter necessitates proper\nalignment. Please rotate the tool to position one\nof its teeth over the tool setter. Once aligned,\nclick the button below to continue the touch\noff operation.')
+        self.AlignToolDialog.actionbutton.setText('ONCE TOOL IS ALIGNED - PRESS TO RESUME')
+        self.AlignToolDialog.label_1.setText('Tool Alignment Needed')
+        self.AlignToolDialog.setWindowTitle('Tool Alignment Needed')
+        self.AlignToolDialog.show()
+
+    def tool_breakage(self):
+        self.AlignToolDialog.lblToolRemark.setText('The current tool might be broken, or the incorrect\n tool is installed.  Please double check the tool\nand replace if necessary.')
+        self.AlignToolDialog.actionbutton.setText('ONCE TOOL IS REINSTALLED - PRESS TO REPROBE')
+        self.AlignToolDialog.label_1.setText('Broken or Wrong Tool')
+        self.AlignToolDialog.setWindowTitle('Broken or Wrong Tool')
         self.AlignToolDialog.show()
 
     def resume_feed(self):
         self.ResumeDialog.show()
 
-    def m1_resume_feed(self):
-        if self.status.stat.optional_stop:
-            self.ResumeDialog.show()
-
+#    def m1_resume_feed(self):
+#        if self.status.stat.optional_stop:
+#            self.ResumeDialog.show()
