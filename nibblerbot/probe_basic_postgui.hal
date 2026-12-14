@@ -338,7 +338,20 @@ net white-light status_light.white      <= white-light-mux.out-f
 
 ### End White Light Logic ###
 
-net buzzer-light status_light.buzzer	<= motion.analog-out-06 
+# Light tower buzzer: on while M68 E6 asks for it, and a short beep each time the
+# touch probe trips (the touch probe only, not the tool setter). The one-shot makes the
+# beep long enough for arduino-connector, which only sends a pin when it changes
+loadrt oneshot names=probe-beep
+addf probe-beep servo-thread
+setp probe-beep.width 0.15
+setp probe-beep.retriggerable 1
+loadrt mux2 names=buzzer-mux
+addf buzzer-mux servo-thread
+setp buzzer-mux.in1 1
+net probe-raw-in => probe-beep.in
+net probe-beep-on probe-beep.out => buzzer-mux.sel
+net buzzer-request motion.analog-out-06 => buzzer-mux.in0
+net buzzer-light status_light.buzzer	<= buzzer-mux.out
 #net test-light status_light.test	<= motion.analog-out-07
 
 ### Green Light Logic ###
