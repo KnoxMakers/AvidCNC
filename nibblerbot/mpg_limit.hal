@@ -1,0 +1,94 @@
+# Pendant velocity mode. Load after LIB:xhc-hb04.tcl
+
+loadrt mpg_limit names=mpg-x,mpg-y,mpg-z
+addf mpg-x servo-thread
+addf mpg-y servo-thread
+addf mpg-z servo-thread
+
+# Top jog speed, inches per second (16.667 = 1000 ipm, 6.667 = 400 ipm)
+setp mpg-x.max-vel 16.667
+setp mpg-y.max-vel 16.667
+setp mpg-z.max-vel 6.667
+
+# Slowest speed, for single clicks, inches per second (0.5 = 30 ipm)
+setp mpg-x.min-vel 0.5
+setp mpg-y.min-vel 0.5
+setp mpg-z.min-vel 0.5
+
+# Fastest the jog speed may rise, in/s^2: below mpg_accels (150 50 100).
+# Starts stay gentle; stops use the full mpg_accels
+setp mpg-x.accel 40
+setp mpg-y.accel 40
+setp mpg-z.accel 80
+
+# Most distance still to move when the wheel stops, inches
+setp mpg-x.max-queue 0.5
+setp mpg-y.max-queue 0.5
+setp mpg-z.max-queue 0.2
+
+# Step 1.000 on the pendant (sequence = 1) is velocity mode. A click counts
+# for more the faster the wheel turns: vel-min-click + (vel-click - vel-min-click)
+# * (clicks per second / vel-full-rate) ^ vel-curve. The wheel has 50 clicks a
+# turn, so 100 = two turns a second. Top speed vel-max-vel
+# (16.667 = 1000 ipm, 6.667 = 400 ipm); slowest vel-min-vel (0.02 = 1.2 ipm)
+setp mpg-x.vel-click 0.2
+setp mpg-y.vel-click 0.2
+setp mpg-z.vel-click 0.2
+setp mpg-x.vel-min-click 0.001
+setp mpg-y.vel-min-click 0.001
+setp mpg-z.vel-min-click 0.001
+setp mpg-x.vel-curve 2
+setp mpg-y.vel-curve 2
+setp mpg-z.vel-curve 2
+setp mpg-x.vel-full-rate 100
+setp mpg-y.vel-full-rate 100
+setp mpg-z.vel-full-rate 100
+setp mpg-x.vel-min-vel 0.02
+setp mpg-y.vel-min-vel 0.02
+setp mpg-z.vel-min-vel 0.02
+setp mpg-x.vel-max-vel 16.667
+setp mpg-y.vel-max-vel 16.667
+setp mpg-z.vel-max-vel 6.667
+setp mpg-x.vel-max-queue 0.5
+setp mpg-y.vel-max-queue 0.5
+setp mpg-z.vel-max-queue 0.2
+
+
+# LinuxCNC's own wheel velocity mode (jogmode = vnormal) checks against the
+# axis position before it is set on the first jog after startup and throws the
+# axis up to MAX_VELOCITY^2 / (2 * accel) (2.78 in on Y). mpg_limit already
+# limits the wheel, so turn it off.
+setp axis.x.jog-vel-mode 0
+setp axis.y.jog-vel-mode 0
+setp axis.z.jog-vel-mode 0
+setp joint.0.jog-vel-mode 0
+setp joint.1.jog-vel-mode 0
+setp joint.3.jog-vel-mode 0
+
+# Time the wheel speed is averaged over, seconds: longer is steadier but lags
+# the hand more. Try live: halcmd setp mpg-y.smooth 0.3
+setp mpg-x.smooth 0.25
+setp mpg-y.smooth 0.25
+setp mpg-z.smooth 0.25
+
+# Wheel -> mpg_limit -> pendant_util (was wheel -> pendant_util)
+unlinkp pendant_util.in0
+unlinkp pendant_util.in1
+unlinkp pendant_util.in2
+net pendant:wheel-counts => mpg-x.counts-in mpg-y.counts-in mpg-z.counts-in
+net mpg-counts-x mpg-x.counts-out => pendant_util.in0
+net mpg-counts-y mpg-y.counts-out => pendant_util.in1
+net mpg-counts-z mpg-z.counts-out => pendant_util.in2
+
+net pendant:jog-x => mpg-x.enable
+net pendant:jog-y => mpg-y.enable
+net pendant:jog-z => mpg-z.enable
+
+# One jog count is 0.0001 in. The step button now only goes to mpg_limit.
+setp pendant_util.scale0 1
+setp pendant_util.scale1 1
+setp pendant_util.scale2 1
+unlinkp pendant_util.divide-by-k-in
+setp pendant_util.divide-by-k-in 0.01
+net pendant:jog-prescale => mpg-x.scale mpg-y.scale mpg-z.scale
+net pendant:jog-scale => mpg-x.resolution mpg-y.resolution mpg-z.resolution

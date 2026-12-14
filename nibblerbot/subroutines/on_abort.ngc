@@ -1,9 +1,29 @@
 %
 o<on_abort> sub
+  ; Runs on every abort: Stop, E-stop, machine off, and (abort, ...) errors
+  ; (ON_ABORT_COMMAND in nibblerbot.ini)
 
-G90
-G40
-G49
+  G90
+  G40
+  ; G49 was here; left out so a Stop does not cancel the tool length offset
+
+  ; 2 = forget the saved spot: the next M6 goes to X0 Y0, off the tool setter, even
+  ; if a rack load (M120) was stopped and left #5000 at 1
+  #5000 = 2
+  ; Touch-off back on, in case a rack unload (M14) was stopped (#3993 is kept in
+  ; linuxcnc.var, so it would stay off)
+  #3993 = 0
+
+  ; A stop in the middle of a tool change leaves its outputs as they were
+  M65 P2 (manual drawbar button off)
+  M65 P5 (blast gate off)
+  M50 P1 (feed override back on)
+  ; Z floor that protects the spoilboard, for the tool in the spindle (as the end of
+  ; toolchange.ngc sets it). The drawbar and the Y limit are left alone: a tool may
+  ; be sitting in a fork, or the spindle may be in the rack area
+  o90 if [#5400 GT 0 AND #5400 NE #3014 AND #5400 NE 100]
+    M68 E1 Q[#5403 - #3039]
+  o90 endif
 
 o<on_abort> endsub
 %

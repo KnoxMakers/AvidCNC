@@ -2,13 +2,17 @@ import os
 import sys
 
 from probe_basic.probe_basic import ProbeBasic
+import conversational_extras
+import pb_fixes
 from qtpyvcp.plugins import getPlugin
 from qtpyvcp.actions import program_actions
 from qtpyvcp.widgets.input_widgets.file_system import FileSystemTable
 from qtpyvcp.widgets.button_widgets.mdi_button import MDIButton
 from qtpyvcp.widgets.button_widgets.subcall_button import SubCallButton
 from qtpyvcp.widgets.button_widgets.dialog_button import DialogButton
+from qtpyvcp.widgets.hal_widgets.hal_button import HalButton
 from qtpyvcp.widgets.input_widgets.setting_slider import VCPSettingsLineEdit, VCPSettingsPushButton, VCPSettingsSlider
+from qtpyvcp.widgets.button_widgets.led_button import LEDButton
 from qtpyvcp.widgets.hal_widgets.hal_led import HalLedIndicator
 from qtpyvcp.widgets.dialogs.resume_dialog import ResumeDialog
 from qtpyvcp.widgets.dialogs.align_tool_dialog import AlignToolDialog
@@ -16,6 +20,9 @@ from qtpyvcp.utilities.info import Info
 from PyQt5 import QtCore, QtGui, QtWidgets
 from linuxcnc import ini
 from qtpyvcp.plugins import getPlugin
+from qtpyvcp import hal
+
+pb_fixes.keep_own_favorites()
 
 class CustomProbeBasic(ProbeBasic):
     """Main window class for the ProbeBasic VCP.
@@ -34,13 +41,22 @@ class CustomProbeBasic(ProbeBasic):
 
     INI_FILE = os.environ.get("INI_FILE_NAME")
     CONFIG_DIR = os.environ.get('CONFIG_DIR')
+    # Access LinuxCNC status
+    STATUS = getPlugin('status')
 
     def __init__(self, *args, **kwargs):
+        pb_fixes.wait_for_axis_limits(self.STATUS.stat)
         super(CustomProbeBasic, self).__init__(*args, **kwargs)
+        pb_fixes.color_nav_widget(self.vtk)
+        pb_fixes.use_own_icons(self, os.path.join(os.path.dirname(__file__), "probe_icons"))
+        pb_fixes.flat_probe_hover(self)
+        conversational_extras.add_options(self)
         _translate = QtCore.QCoreApplication.translate
         self.ResumeDialog = ResumeDialog()
         self.AlignToolDialog = AlignToolDialog()
         self.status = getPlugin('status')
+        comp = hal.getComponent()
+        self.lock_pin = comp.addPin("lock", "bit", "out")
 
         if self.INI_FILE is None:
             self.INI_FILE = ini_file or '/dev/null'
@@ -57,10 +73,10 @@ class CustomProbeBasic(ProbeBasic):
         self.tabWidget.setCurrentIndex(0)
 
         # rename the Flood button
-        self.flood_button.setText("Vaccum")
+        #self.flood_button.setText("Vaccum")
 
         # rename the Mist button
-        self.mist_button.setText("Air Blast")
+        #self.mist_button.setText("Air Blast")
 
         # rename REF AlL to HOME ALL buttons, for each axis config
 
@@ -70,31 +86,40 @@ class CustomProbeBasic(ProbeBasic):
         # XYZAB
         self.ref_all_button.setText("HOME ALL")
         self.ref_all_button.rules = self.ref_all_button.rules.replace("REF ALL", "HOME ALL")
-
-        # XYZA
-        self.ref_all_button_5.setText("HOME ALL")
-        self.ref_all_button_5.rules = self.ref_all_button_5.rules.replace("REF ALL", "HOME ALL")
-
-        # XYZ
         self.ref_all_button_4.setText("HOME ALL")
         self.ref_all_button_4.rules = self.ref_all_button_4.rules.replace("REF ALL", "HOME ALL")
+        self.ref_all_button_3.setText("HOME ALL")
+        self.ref_all_button_3.rules = self.ref_all_button_3.rules.replace("REF ALL", "HOME ALL")
+        self.ref_all_button_1.setText("HOME ALL")
+        self.ref_all_button_1.rules = self.ref_all_button_1.rules.replace("REF ALL", "HOME ALL")
 
-        self.axisactionbutton.setText("HOME Z")
-        self.axisactionbutton_2.setText("HOME A")
-        self.axisactionbutton_3.setText("HOME Y")
-        self.axisactionbutton_4.setText("HOME B")
-        self.axisactionbutton_5.setText("HOME Y")
-        self.axisactionbutton_6.setText("HOME X")
-        self.axisactionbutton_7.setText("HOME Z")
-        self.axisactionbutton_8.setText("HOME A")
-        self.axisactionbutton_9.setText("HOME X")
-        self.axisactionbutton_10.setText("HOME Y")
-        self.axisactionbutton_11.setText("HOME Z")
+        self.ref_z_button.setText("HOME Z")
+        self.ref_z_button_1.setText("HOME Z")
+        self.ref_z_button_2.setText("HOME Z")
+        self.ref_z_button_3.setText("HOME Z")
+
+        self.ref_y_button.setText("HOME Y")
+        self.ref_y_button_1.setText("HOME Y")
+        self.ref_y_button_2.setText("HOME Y")
+        self.ref_y_button_3.setText("HOME Y")
+
+        self.ref_x_button.setText("HOME X")
+        self.ref_x_button_1.setText("HOME X")
+        self.ref_x_button_2.setText("HOME X")
+        self.ref_x_button_3.setText("HOME X")
+
+        self.ref_a_button.setText("HOME A")
+        self.ref_a_button_1.setText("HOME A")
+        self.ref_a_button_2.setText("HOME A")
+
+        self.ref_b_button.setText("HOME B")
+        self.ref_c_button.setText("HOME C")
+
         self.axisactionbutton_12.setText("UN HOME X")
-        self.axisactionbutton_13.setText("HOME X")
         self.axisactionbutton_14.setText("UN HOME Z")
         self.axisactionbutton_15.setText("UN HOME Y")
         self.ref_all_button_2.setText("UN HOME ALL")
+
         self.statuslabel_22.setText("HOME")
         self.statuslabel_22.setMaximumSize(43,17)
         self.statuslabel_22.setMinimumSize(43,17)
@@ -169,6 +194,18 @@ class CustomProbeBasic(ProbeBasic):
         self.tool_rack_button2 = SubCallButton(None, filename="store_tool_in_rack.ngc")
         self.tool_rack_button2.setText("Store Tool in Rack")
 
+        self.tool_table.setProperty("currentToolColor", QtGui.QColor(255, 255, 255))
+        #self.tool_table.setProperty("currentToolBackground", QtGui.QColor(42, 56, 255))
+        self.tool_table.setProperty("currentToolBackground", QtGui.QColor(85, 85, 238))
+        self.offset_table.setProperty("currentRowColor", QtGui.QColor(0, 0, 0))
+
+        self.offset_table.setStyleSheet(
+            "QTableView::item:selected"
+            "{"
+            "background-color : #5555EE;"
+            "selection-color : #FFFFFF;"
+            "}"
+        )
 
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
         sizePolicy.setHorizontalStretch(1)
@@ -214,13 +251,13 @@ class CustomProbeBasic(ProbeBasic):
         self.dialogbutton.setObjectName("dialogbutton")
         self.verticalLayout_32.addWidget(self.dialogbutton)
 
-        self.resumebutton = DialogButton(self.frame_26)
-        self.resumebutton.setText("Resume")
-        self.resumebutton.setProperty("dialogName", "resume")
-        self.resumebutton.setMinimumSize(QtCore.QSize(0, 40))
-        self.resumebutton.setObjectName("resumebutton")
-        self.verticalLayout_32.addWidget(self.dialogbutton)
-        self.resumebutton.hide()
+        #self.resumebutton = DialogButton(self.frame_26)
+        #self.resumebutton.setText("Resume")
+        #self.resumebutton.setProperty("dialogName", "resume")
+        #self.resumebutton.setMinimumSize(QtCore.QSize(0, 40))
+        #self.resumebutton.setObjectName("resumebutton")
+        #self.verticalLayout_32.addWidget(self.dialogbutton)
+        #self.resumebutton.hide()
 
 
         self.verticalLayout_32.setSpacing(11)
@@ -334,6 +371,9 @@ class CustomProbeBasic(ProbeBasic):
 
         self.probe_led.setColor(QtGui.QColor(205, 3, 3)) #was 44, 41, 255
 
+        #self.led_button = self.findChild(LEDButton, 'coolant_button')  # Replace 'led_button' with your widget name
+        #self.led_button.setProperty("pinBaseName", _translate("Form", "dust-on-led"))
+
         self.status_spacer_item4 = QtWidgets.QSpacerItem(15, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         self.status_led_layout.addItem(self.status_spacer_item4)
 
@@ -351,7 +391,7 @@ class CustomProbeBasic(ProbeBasic):
         self.filesystemtable.gcodeFileSelected['bool'].connect(lambda x: self.main_load_gcode_button.setEnabled(True))
 
         self.filesystemtable.rootChanged.connect(lambda: self.main_folder_up_button.setEnabled(False) 
-           if self.filesystemtable.model.rootPath().lower() == '/home/billy/linuxcnc/nc_files/users'
+           if self.filesystemtable.model.rootPath().lower() == '/home/knoxmakers/linuxcnc/nc_files/users'
            else self.main_folder_up_button.setEnabled(True))
         self.filesystemtable.gcodeFileSelected['bool'].connect(lambda x: (
            self.main_load_gcode_button.setText("SELECT FOLDER") if not x else None,
@@ -390,6 +430,19 @@ class CustomProbeBasic(ProbeBasic):
         self.verticalLayout_40.insertWidget(self.verticalLayout_40.indexOf(self.widget_101), self.vtk_model_button)
         self.vtk_model_button.setText(_translate("Form", "MCH MODEL"))
         self.vtk_model_button.setProperty("settingName", _translate("Form", "backplot.show-machine-model"))
+
+        self.auto_zoom_button = HalButton(self.vtk_control_buttons)
+        sizePolicy.setHeightForWidth(self.auto_zoom_button.sizePolicy().hasHeightForWidth())
+        self.auto_zoom_button.setSizePolicy(sizePolicy)
+        self.auto_zoom_button.setMinimumSize(QtCore.QSize(75, 33))
+        self.auto_zoom_button.setMaximumSize(QtCore.QSize(75, 33))
+        self.auto_zoom_button.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.auto_zoom_button.setStyleSheet("")
+        self.auto_zoom_button.setCheckable(True)
+        self.auto_zoom_button.setText(_translate("Form", "FOLLOW"))
+        self.auto_zoom_button.setProperty("pinBaseName", "enable-auto-zoom")
+        self.auto_zoom_button.setStyleSheet("HalButton {\ncolor: white;\nborder-color: rgb(74, 77, 81);\nborder-style: solid;\nborder-radius: 5px;\nborder-width: 1px;\nbackground: qlineargradient(spread:pad,  x1:0, y1:1, x2:0, y2:0, stop:0 rgba(213, 218, 216, 255),stop:0.169312 rgba(82, 82, 83, 255), stop:0.328042 rgba(72, 70, 73, 255), stop:0.492063 rgba(78, 77, 79, 255), stop:0.703704 rgba(72, 70, 73, 255), stop:0.86 rgba(82, 82, 83, 255), stop:1 rgba(213, 218, 216, 255));\n}\n\nHalButton {\n    font-family: \"Bebas Kai\";\n    font-size: 14pt;\n}\n\nHalButton:disabled {\n    border-color: gray;\n}\n\nHalButton:hover {\n    background:  qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,\nstop: 0 \#A19E9E, stop: 1.0 \#5C5959);\n}\n\nHalButton:pressed {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}\n\nHalButton:checked[option=\"true\"] {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}\n\nHalButton:checked {\n    background:  qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(85, 85, 238, 255), stop:0.544974 rgba(90, 91, 239, 255), stop:1 rgba(126, 135, 243, 255));\n}")
+        self.verticalLayout_8.addWidget(self.auto_zoom_button)
 
     def remove_browse_option(self):
         for index in range(self.recentfilecombobox.count()):
@@ -430,18 +483,32 @@ class CustomProbeBasic(ProbeBasic):
     def lockScreen(self, *args, **kwargs):
         # hide the usb frame
         self.frame_35.hide()
+        self.lock_pin.value = 0
 
         # hide the copy to usb button in file dialog
         self.copy_to_usb_2.hide()
 
         #lock tool probe fields
+        # (read only and no focus too: Probe Basic enables them again once the machine is homed)
         self.probe_tool_number_3014.setDisabled(True)
+        self.probe_tool_number_3014.setReadOnly(True)
+        self.probe_tool_number_3014.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_tool_number_3014.clearFocus()
         self.probe_tool_number_3014.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_slow_fr_3015.setDisabled(True)
+        self.probe_slow_fr_3015.setReadOnly(True)
+        self.probe_slow_fr_3015.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_slow_fr_3015.clearFocus()
         self.probe_slow_fr_3015.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_fast_fr_3016.setDisabled(True)
+        self.probe_fast_fr_3016.setReadOnly(True)
+        self.probe_fast_fr_3016.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_fast_fr_3016.clearFocus()
         self.probe_fast_fr_3016.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_traverse_fr_3017.setDisabled(True)
+        self.probe_traverse_fr_3017.setReadOnly(True)
+        self.probe_traverse_fr_3017.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_traverse_fr_3017.clearFocus()
         self.probe_traverse_fr_3017.setStyleSheet("background-color: rgb(192, 192, 192);")
 
         # hide the tool setter screen
@@ -457,18 +524,27 @@ class CustomProbeBasic(ProbeBasic):
     def unlockScreen(self, *args, **kwargs):
         # show the usb frame
         self.frame_35.show()
+        self.lock_pin.value = 1
 
         # show the copy to usb button in file dialog
         self.copy_to_usb_2.show()
 
         #unlock tool probe fields
         self.probe_tool_number_3014.setDisabled(False)
+        self.probe_tool_number_3014.setReadOnly(False)
+        self.probe_tool_number_3014.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_tool_number_3014.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_slow_fr_3015.setDisabled(False)
+        self.probe_slow_fr_3015.setReadOnly(False)
+        self.probe_slow_fr_3015.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_slow_fr_3015.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_fast_fr_3016.setDisabled(False)
+        self.probe_fast_fr_3016.setReadOnly(False)
+        self.probe_fast_fr_3016.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_fast_fr_3016.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_traverse_fr_3017.setDisabled(False)
+        self.probe_traverse_fr_3017.setReadOnly(False)
+        self.probe_traverse_fr_3017.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_traverse_fr_3017.setStyleSheet("background-color: rgb(255, 255, 255);")
 
         # show the tool setter screen
@@ -482,12 +558,22 @@ class CustomProbeBasic(ProbeBasic):
         self.mdi_entry_box_6.show()
 
     def tool_touch_off(self):
+        self.AlignToolDialog.lblToolRemark.setText('The current tool\'s diameter necessitates proper\nalignment. Please rotate the tool to position one\nof its teeth over the tool setter. Once aligned,\nclick the button below to continue the touch\noff operation.')
+        self.AlignToolDialog.actionbutton.setText('ONCE TOOL IS ALIGNED - PRESS TO RESUME')
+        self.AlignToolDialog.label_1.setText('Tool Alignment Needed')
+        self.AlignToolDialog.setWindowTitle('Tool Alignment Needed')
+        self.AlignToolDialog.show()
+
+    def tool_breakage(self):
+        self.AlignToolDialog.lblToolRemark.setText('The current tool might be broken, or the incorrect\n tool is installed.  Please double check the tool\nand replace if necessary.')
+        self.AlignToolDialog.actionbutton.setText('ONCE TOOL IS REINSTALLED - PRESS TO REPROBE')
+        self.AlignToolDialog.label_1.setText('Broken or Wrong Tool')
+        self.AlignToolDialog.setWindowTitle('Broken or Wrong Tool')
         self.AlignToolDialog.show()
 
     def resume_feed(self):
         self.ResumeDialog.show()
 
-    def m1_resume_feed(self):
-        if self.status.stat.optional_stop:
-            self.ResumeDialog.show()
-
+#    def m1_resume_feed(self):
+#        if self.status.stat.optional_stop:
+#            self.ResumeDialog.show()

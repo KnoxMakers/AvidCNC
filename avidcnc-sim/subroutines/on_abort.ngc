@@ -1,9 +1,37 @@
-%
 o<on_abort> sub
-
-G90
-G40
-G49
-
+  ; 2 = forget the saved spot: the next M6 goes to X0 Y0, off the tool setter, even
+  ; if a rack load (M120) was stopped and left #5000 at 1
+  #5000 = 2
+  #2000 = 0
+  #3992 = 0
+  #3993 = 0
+  (DEBUG, EVAL[vcp.getWidget{"vtk"}.setViewMachine{}])
+  G54 (origin offsets are set to the default)
+  G17 (select XY plane)
+  G20
+  G90 (absolute)
+  G94 (feed mode: units/minute)
+  M48 (set feed and speed overrides)
+  G40 (cutter compensation off)
+  M5  (spindle off)
+  ; A stop in the middle of a tool change leaves its outputs as they were
+  M65 P2 (manual drawbar button off)
+  M65 P5 (blast gate off)
+  M50 P1 (feed override back on)
+  ; Z floor that protects the spoilboard, for the tool in the spindle (as the end of
+  ; toolchange.ngc sets it). The drawbar and the Y limit are left alone: a tool may
+  ; be sitting in a fork, or the spindle may be in the rack area
+  o90 if [#5400 GT 0 AND #5400 NE #3014 AND #5400 NE 100]
+    M68 E1 Q[#5403 - #3039]
+  o90 endif
+  G80 (cancel modal motion)
+  o100 if [#1 eq 5]
+    (machine on)
+  o100 elseif [#1 eq 6]
+    (machine off)
+  o100 elseif [#1 eq 7]
+    (estopped)
+  o100 elseif [#1 eq 8]
+  o100 else
+  o100 endif
 o<on_abort> endsub
-%

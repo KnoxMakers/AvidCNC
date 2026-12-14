@@ -409,3 +409,6 @@ net fault-latch-out	fault-latch.out	=> red-light-mux.sel1
 
 net dust-collector-on qtpyvcp.halledindicator.on
 net coolant-flood qtpyvcp.haldust.checked  motion.digital-in-05
+
+# Pendant: the jog speed slider's share is also the share of each axis's wheel top speed (mpg_limit)
+net mpg-jog-share qtpyvcp.jog-speed-share => mpg-x.jog-share mpg-y.jog-share mpg-z.jog-share

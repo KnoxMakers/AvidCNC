@@ -2,6 +2,8 @@ import os
 import sys
 
 from probe_basic.probe_basic import ProbeBasic
+import conversational_extras
+import pb_fixes
 from qtpyvcp.plugins import getPlugin
 from qtpyvcp.actions import program_actions
 from qtpyvcp.widgets.input_widgets.file_system import FileSystemTable
@@ -19,6 +21,9 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from linuxcnc import ini
 from qtpyvcp.plugins import getPlugin
 from qtpyvcp import hal
+from qtpyvcp.utilities.settings import getSetting
+
+pb_fixes.keep_own_favorites()
 
 class CustomProbeBasic(ProbeBasic):
     """Main window class for the ProbeBasic VCP.
@@ -41,13 +46,25 @@ class CustomProbeBasic(ProbeBasic):
     STATUS = getPlugin('status')
 
     def __init__(self, *args, **kwargs):
+        pb_fixes.wait_for_axis_limits(self.STATUS.stat)
         super(CustomProbeBasic, self).__init__(*args, **kwargs)
+        pb_fixes.color_nav_widget(self.vtk)
+        pb_fixes.use_own_icons(self, os.path.join(os.path.dirname(__file__), "probe_icons"))
+        conversational_extras.add_options(self)
         _translate = QtCore.QCoreApplication.translate
         self.ResumeDialog = ResumeDialog()
         self.AlignToolDialog = AlignToolDialog()
         self.status = getPlugin('status')
         comp = hal.getComponent()
         self.lock_pin = comp.addPin("lock", "bit", "out")
+
+        # The jog speed slider's share of its top speed is also the share of each axis's
+        # top speed the pendant wheel may reach (mpg_limit)
+        self.jog_share_pin = comp.addPin("jog-speed-share", "float", "out")
+        jog_top = Info().getMaxJogVelocity()
+        jog_speed = getSetting('machine.jog.linear-speed')
+        self.jog_share_pin.value = jog_speed.value / jog_top
+        jog_speed.notify(lambda speed: setattr(self.jog_share_pin, 'value', speed / jog_top))
 
         if self.INI_FILE is None:
             self.INI_FILE = ini_file or '/dev/null'
@@ -480,13 +497,26 @@ class CustomProbeBasic(ProbeBasic):
         self.copy_to_usb_2.hide()
 
         #lock tool probe fields
+        # (read only and no focus too: Probe Basic enables them again once the machine is homed)
         self.probe_tool_number_3014.setDisabled(True)
+        self.probe_tool_number_3014.setReadOnly(True)
+        self.probe_tool_number_3014.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_tool_number_3014.clearFocus()
         self.probe_tool_number_3014.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_slow_fr_3015.setDisabled(True)
+        self.probe_slow_fr_3015.setReadOnly(True)
+        self.probe_slow_fr_3015.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_slow_fr_3015.clearFocus()
         self.probe_slow_fr_3015.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_fast_fr_3016.setDisabled(True)
+        self.probe_fast_fr_3016.setReadOnly(True)
+        self.probe_fast_fr_3016.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_fast_fr_3016.clearFocus()
         self.probe_fast_fr_3016.setStyleSheet("background-color: rgb(192, 192, 192);")
         self.probe_traverse_fr_3017.setDisabled(True)
+        self.probe_traverse_fr_3017.setReadOnly(True)
+        self.probe_traverse_fr_3017.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.probe_traverse_fr_3017.clearFocus()
         self.probe_traverse_fr_3017.setStyleSheet("background-color: rgb(192, 192, 192);")
 
         # hide the tool setter screen
@@ -509,12 +539,20 @@ class CustomProbeBasic(ProbeBasic):
 
         #unlock tool probe fields
         self.probe_tool_number_3014.setDisabled(False)
+        self.probe_tool_number_3014.setReadOnly(False)
+        self.probe_tool_number_3014.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_tool_number_3014.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_slow_fr_3015.setDisabled(False)
+        self.probe_slow_fr_3015.setReadOnly(False)
+        self.probe_slow_fr_3015.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_slow_fr_3015.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_fast_fr_3016.setDisabled(False)
+        self.probe_fast_fr_3016.setReadOnly(False)
+        self.probe_fast_fr_3016.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_fast_fr_3016.setStyleSheet("background-color: rgb(255, 255, 255);")
         self.probe_traverse_fr_3017.setDisabled(False)
+        self.probe_traverse_fr_3017.setReadOnly(False)
+        self.probe_traverse_fr_3017.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.probe_traverse_fr_3017.setStyleSheet("background-color: rgb(255, 255, 255);")
 
         # show the tool setter screen

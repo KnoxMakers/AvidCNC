@@ -7,6 +7,7 @@ windows:
 
 data_plugins:
   tooltable:
+    #provider: qtpyvcp.plugins.db_tool_table:DBToolTable
     provider: qtpyvcp.plugins.tool_table:ToolTable
     kwargs:
         columns: TZDUR
@@ -18,7 +19,6 @@ data_plugins:
 
   file_locations:
     provider: qtpyvcp.plugins.file_locations:FileLocations
-    log_level: debug
     kwargs:
       default_location: Users
       local_locations:
@@ -71,3 +71,33 @@ settings:
 
   backplot.show-machine-model:
     default_value: false
+
+  rack-atc-setup.rack_traverse_speed:
+    description: Drop Speed Z
+    default_value: Drop Speed Z
+    persistent: true
+
+  rack-atc-setup.user-param-1:
+    description: Drop Speed Z
+    default_value: Drop Speed Z
+    persistent: true
+
+  rack-atc-setup.user-param-2:
+    description: Release Speed Z
+    default_value: Release Speed Z
+    persistent: true
+
+  rack-atc-setup.user-param-3:
+    description: Off Height Z
+    default_value: Off Height Z
+    persistent: true
+
+  rack-atc-setup.user-param-4:
+    description: Clear Rack Y
+    default_value: Clear Rack Y
+    persistent: true
+
+  rack-atc-setup.user-param-5:
+    description: user param label name
+    default_value: user param 5
+    persistent: true

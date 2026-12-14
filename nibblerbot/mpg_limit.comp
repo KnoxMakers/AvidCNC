@@ -1,0 +1,148 @@
+component mpg_limit "Velocity mode for an MPG jog wheel";
+description """
+The speed the wheel is turned sets the speed of the axis.  Clicks the axis has
+not moved yet wait in a queue of at most \\fBmax-queue\\fR and the rest are
+dropped, so the axis stops when the wheel does.  The pendant sends clicks in
+uneven bursts, so the speed follows the queue, smoothed over the time between
+bursts, not each burst.  Slow, single clicks still move
+exactly \\fBscale\\fR.
+
+A step size of \\fBvel-step\\fR or more is velocity mode: a click counts for
+more the faster the wheel turns, from \\fBvel-min-click\\fR when slow up to
+\\fBvel-click\\fR at \\fBvel-full-rate\\fR clicks per second, along a curve of
+power \\fBvel-curve\\fR, and the \\fBvel-\\fR limits are used instead.  Below
+\\fBvel-slow-rate\\fR clicks per second each click moves its distance; above it
+the axis runs at the speed of the smoothed wheel rate and stops when the clicks
+stop.
+
+After the last click the axis runs on no more than
+max-queue + max-vel^2 / (2 * jog acceleration).
+""";
+
+pin in s32 counts_in "Wheel counts, one per click";
+pin out s32 counts_out "Jog counts, each moves the axis by resolution";
+pin in bit enable "TRUE when the wheel is set to this axis";
+pin in float scale "Distance per click";
+pin in float resolution "Distance per jog count, the same as the axis jog-scale";
+pin in float min_vel "Speed for a single click, in units per second";
+pin in float max_vel "Top jog speed, in units per second";
+pin in float accel "Fastest the speed may rise, units per second squared; keep it below the jog acceleration";
+pin in float jog_share = 1 "Share of the top speed allowed, 0 to 1: the jog speed slider's";
+pin in float max_queue "Most distance left to move. One click is always allowed";
+pin in float vel_step = 1.0 "Step size that selects velocity mode";
+pin in float vel_click "Most distance per click in velocity mode";
+pin in float vel_min_click "Least distance per click in velocity mode";
+pin in float vel_full_rate "Clicks per second that give vel-click";
+pin in float vel_curve = 1 "Power of the curve from vel-min-click to vel-click";
+pin in float smooth = 0.15 "Time over which the wheel speed is averaged, seconds";
+pin in float vel_slow_rate = 10 "Clicks per second below which velocity mode moves click by click";
+pin in float vel_min_vel "Slowest speed in velocity mode";
+pin in float vel_max_vel "Top jog speed in velocity mode";
+pin in float vel_max_queue "max-queue in velocity mode";
+
+variable int last_counts;
+variable double queue;
+variable double idle;
+variable double gap;
+variable double rate;
+variable double position;
+variable double want;
+variable double speed;
+variable int direction;
+
+function _;
+license "GPL";
+author "Billy Huddleston";
+;;
+
+#include <rtapi_math.h>
+
+#define CLAMP(value, low, high) \
+    ((value) < (low) ? (low) : (value) > (high) ? (high) : (value))
+
+// In velocity mode, stop when no click came for this many average gaps
+#define STOP_GAPS 2.0
+// Share of each new burst taken into the average gap
+#define GAP_FILTER 0.3
+// The queue drains over this many average gaps, within the limits below
+#define GAP_GAIN 1.5
+#define DRAIN_MIN 0.03
+#define DRAIN_MAX 0.3
+// Never faster than this times the wheel's own speed
+#define HEADROOM 1.5
+
+FUNCTION(_) {
+    int clicks = counts_in - last_counts;
+    bool velocity_mode = scale >= vel_step;
+    double slowest = velocity_mode ? vel_min_vel : min_vel;
+    double top = velocity_mode ? vel_max_vel : max_vel;
+    double most = velocity_mode ? vel_max_queue : max_queue;
+    double click, limit, drain, step;
+
+    // The slider's share of each axis's own top speed, never below a single click's speed
+    top *= CLAMP(jog_share, 0, 1);
+    if (top < slowest) {
+        top = slowest;
+    }
+
+    last_counts = counts_in;
+    idle += fperiod;
+    // Size the click from the rate before it, so a single click from rest is the smallest
+    click = velocity_mode
+        ? vel_min_click + (vel_click - vel_min_click)
+              * pow(CLAMP(rate / vel_full_rate, 0, 1), vel_curve)
+        : scale;
+    rate += ((clicks < 0 ? -clicks : clicks) / fperiod - rate) * fperiod / smooth;
+    limit = click > most ? click : most;
+
+    if (!enable) {
+        queue = 0;
+        return;
+    }
+
+    if (clicks) {
+        gap += ((idle < DRAIN_MAX ? idle : DRAIN_MAX) - gap) * GAP_FILTER;
+        idle = 0;
+        // Turned back the other way: forget what is left
+        if (queue * clicks < 0 || direction * clicks < 0) {
+            queue = 0;
+            speed = 0;
+        }
+        direction = clicks < 0 ? -1 : 1;
+    }
+
+    if (velocity_mode && rate >= vel_slow_rate) {
+        // True velocity: speed from the smoothed wheel rate, click count ignored
+        queue = 0;
+        want = idle < CLAMP(STOP_GAPS * gap, DRAIN_MIN, DRAIN_MAX)
+            ? CLAMP(click * rate, slowest, top)
+            : 0;
+        speed = want < speed + accel * fperiod ? want : speed + accel * fperiod;
+        step = direction * speed * fperiod;
+        position += step;
+        counts_out = (int)floor(position / resolution + 0.5);
+        return;
+    }
+
+    if (clicks) {
+        queue = CLAMP(queue + clicks * click, -limit, limit);
+
+        // Set the speed when clicks come in and hold it until the next ones
+        drain = CLAMP(GAP_GAIN * gap, DRAIN_MIN, DRAIN_MAX);
+        want = fabs(queue) / drain;
+        if (want > HEADROOM * rate * click) {
+            want = HEADROOM * rate * click;
+        }
+        want = CLAMP(want, slowest, top);
+    }
+
+    // Speed up no faster than the axis can follow, or it falls behind and surges
+    speed = want < speed + accel * fperiod ? want : speed + accel * fperiod;
+
+    step = CLAMP(queue, -speed * fperiod, speed * fperiod);
+    // Ran out of queue: the next speed-up starts from what really moved
+    speed = fabs(step) / fperiod;
+    queue -= step;
+    position += step;
+    counts_out = (int)floor(position / resolution + 0.5);
+}

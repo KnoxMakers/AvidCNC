@@ -46,6 +46,11 @@ O20 elseif [#5000 EQ 2]
     #100 = 0
     #101 = 0
     #5000 = 0
+O20 elseif [#<oldtool> LE 0 AND #5000 EQ 0]
+    ; Empty spindle (-1 or 0): the saved spot is from an earlier tool change, maybe the last
+    ; job (M300's T0 M6), so forget it and go to X0 Y0
+    #100 = 0
+    #101 = 0
 O20 endif
 
 M68 E00 Q#<_ini[AXIS_Y]MAX_LIMIT_ADDITIONAL> ; Set the Y limit so we can get to the tool rack area
@@ -282,10 +287,13 @@ O200 endif
 O400 if [#<newtool> GT 0 AND #<_hal[halui.mode.is-auto]> EQ 1 AND #5000 EQ 0]
     (print, phase 1)
     (Check first condition group)
-    O410 if [#100 EQ #5181 AND [#101 EQ #5182 OR #101 LE #5182+2 OR #101 GE #5182-2  ]  ] 
+    ; At the tool setter: within 2 in Y, more than the largest tool radius (touch-off
+    ; moves wide tools back by their radius)
+    O410 if [#100 EQ #5181 AND ABS[#101 - #5182] LE 2] 
         (Print, Condition 1 met, do nothing or handle this case if needed)
         G0 X0 Y0
-    O410 elseif [#100 EQ #<_ini[AXIS_X]MAX_LIMIT> AND #101 EQ #<_ini[AXIS_Y]MAX_LIMIT_ADJUSTED>] 
+    ; At the park station: Go to Home and M300 park at MAX_LIMIT, homing at HOME
+    O410 elseif [ABS[#100 - #<_ini[AXIS_X]MAX_LIMIT>] LE 0.01 AND ABS[#101 - #<_ini[AXIS_Y]MAX_LIMIT_ADJUSTED>] LE 0.01] 
         G0 X0 Y0
         (Print, Condition 2 met, do nothing or handle this case if needed)
     O410 elseif [#100 EQ 0 AND #101 EQ 0] 

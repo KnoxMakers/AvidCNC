@@ -5,14 +5,15 @@
 loadrt mult2 count=3
 
 loadrt wcomp names=xlim,ylim,zlim
-loadrt mux2 names=mux2.0
-loadrt sum2 names=y-atc-offset
+#loadrt mux2 names=mux2.0
+loadrt sum2 names=y-atc-offset,z-offset
 
 addf mult2.0 servo-thread
 addf mult2.1 servo-thread
 addf mult2.2 servo-thread
 
 addf y-atc-offset servo-thread
+addf z-offset servo-thread
 
 addf xlim servo-thread
 addf ylim servo-thread

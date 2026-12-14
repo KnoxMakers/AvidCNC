@@ -59,9 +59,10 @@ def m120():
                 match = tool_pattern.search(line)
                 if match:
                     tool_number = int(match.group(1))
-                    # Ignore tool 0 and Tool 99, could be expanded with database or
-                    # tool table check later on
-                    if tool_number != 0 and tool_number != 99:
+                    # Ignore tool 0, Tool 99 (probe) and Tool 100, which the tool
+                    # change also treats as special. Could be expanded with database
+                    # or tool table check later on
+                    if tool_number not in (0, 99, 100):
                         tools_used[tool_number] = None  # Add to OrderedDict to retain order and uniqueness
 
         # Reverse the order in which tools were read
@@ -73,6 +74,12 @@ def m120():
 
         for index, tool in enumerate(ordered_tools, start=1):
             stat.poll()
+
+            # Before the last tool: forget the saved spot, so the program's first M6
+            # goes to X0 Y0 and leaves the tool setter. Set before the last tool's M6
+            # (not after the one before it), so a single tool sets it too
+            if index == len(ordered_tools):
+                c.mdi("#5000=2")
 
             # Issue Tx M6 command
             command = f"T{tool} M6"
@@ -89,9 +96,6 @@ def m120():
             #if stat.din[2]:
             #    c.mdi("M38")
 
-            # Custom stuff for router, toggles pgm view vs machine view
-            if index == len(ordered_tools) - 1:
-                c.mdi("#5000=2")
 
         # Last tool, move to X0 Y0
         c.mdi("G0 X0 Y0")
